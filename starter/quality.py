@@ -9,7 +9,34 @@ def summarize_rule(rule: RuleSpec, eligible_count: int, bad_ids: list[str]) -> R
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch2 s9–s19 và Ch3 s20–s31.
     """
-    raise NotImplementedError("TODO CP1: summarize_rule")
+    unique_bad = sorted(set(bad_ids))
+    if len(unique_bad) > eligible_count:
+        raise ValueError(f"Distinct bad_ids ({len(unique_bad)}) exceeds eligible_count ({eligible_count})")
+    if eligible_count == 0:
+        action: BatchAction = "WARN" if rule.severity == "WARN" else "HOLD"
+        return RuleResult(
+            rule_id=rule.rule_id,
+            eligible_count=0,
+            bad_ids=[],
+            pass_rate=None,
+            outcome="NO_DATA",
+            severity=rule.severity,
+            action=action,
+        )
+    good_count = eligible_count - len(unique_bad)
+    pass_rate = good_count / eligible_count
+    passed = good_count * 100 >= rule.threshold * eligible_count
+    outcome = "PASS" if passed else "FAIL"
+    action = "PASS" if passed else rule.action
+    return RuleResult(
+        rule_id=rule.rule_id,
+        eligible_count=eligible_count,
+        bad_ids=unique_bad,
+        pass_rate=pass_rate,
+        outcome=outcome,
+        severity=rule.severity,
+        action=action,
+    )
 
 
 def decide_action(results: list[RuleResult]) -> BatchAction:
@@ -20,4 +47,7 @@ def decide_action(results: list[RuleResult]) -> BatchAction:
 
     Khi bị kẹt, xem docs/PSEUDOCODE.md và Ch2 s9–s19 và Ch3 s20–s31.
     """
-    raise NotImplementedError("TODO CP1: decide_action")
+    rank: dict[BatchAction, int] = {"PASS": 0, "WARN": 1, "QUARANTINE": 2, "HOLD": 3}
+    if not results:
+        return "PASS"
+    return max((r.action for r in results), key=lambda a: rank[a])
